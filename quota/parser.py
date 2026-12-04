@@ -70,7 +70,7 @@ def is_share_class_relevant(title, fund):
     title = normalize_text(title)
     share_class = (fund.get('share_class') or 'A').upper()
     classes = {
-        letter for letter in 'ACIDEF'
+        letter for letter in 'ACIDEFT'
         if any(marker in title for marker in (f'{letter}类', f'{letter} 类', f'{letter}份额'))
     }
     if classes and share_class not in classes:
@@ -258,7 +258,7 @@ _AMOUNT_PATTERNS = (
         r'(?:以内|以下)'
     ),
 )
-_MEASURE_RE = re.compile(r'本基金\s*([ACIDEF])\s*类')
+_MEASURE_RE = re.compile(r'本基金\s*([ACIDEFT])\s*类')
 
 
 def _extract_amount(text, currency='CNY'):
@@ -290,14 +290,14 @@ def _extract_class_amount(text, share_class, currency='CNY'):
     再看该条措施提到哪些份额类别。
     """
     share_class = (share_class or '').upper()
-    if share_class not in tuple('ACIDEF'):
+    if share_class not in tuple('ACIDEFT'):
         return None, ''
     text = normalize_text(text)
     starts = [m.start() for m in _MEASURE_RE.finditer(text)]
     for i, pos in enumerate(starts):
         end = starts[i + 1] if i + 1 < len(starts) else len(text)
         segment = text[pos:end]
-        if share_class not in re.findall(r'([ACIDEF])\s*类', segment):
+        if share_class not in re.findall(r'([ACIDEFT])\s*类', segment):
             continue
         amount, snippet = _extract_amount(segment, currency)
         if amount is not None:

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from .schema import init_quota_db
 
 
-SHARE_CLASS_RE = re.compile(r'([ACIDEF])(?=类|份额|人民币|美元|现汇|现钞|\(|（|$)')
+SHARE_CLASS_RE = re.compile(r'([ACIDEFT])(?=类|份额|人民币|美元|现汇|现钞|\(|（|$)')
 NASDAQ_RE = re.compile(r'(?i)(纳斯达克|nasdaq|纳指)')
 
 

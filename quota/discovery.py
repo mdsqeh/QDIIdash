@@ -12,7 +12,7 @@ from .schema import init_quota_db
 
 
 SHARE_CLASS_RE = re.compile(r'([ACIDE])(?=类|份额|人民币|美元|现汇|现钞|\(|（|$)')
-NASDAQ_RE = re.compile(r'(?i)(纳斯达克|nasdaq)')
+NASDAQ_RE = re.compile(r'(?i)(纳斯达克|nasdaq|纳指)')
 
 
 def _now_iso():
@@ -21,7 +21,7 @@ def _now_iso():
 
 def is_nasdaq100(name, ftype=''):
     text = f'{name or ""} {ftype or ""}'.lower()
-    return ('纳斯达克' in text or 'nasdaq' in text) and '100' in text
+    return ('纳斯达克' in text or 'nasdaq' in text or '纳指' in text) and '100' in text
 
 
 def company_prefix(short_name):

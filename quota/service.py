@@ -150,7 +150,15 @@ def _pick_all(rows):
     manual = [r for r in rows if r['is_manual']]
     if manual:
         return manual[0]
-    return rows[0] if rows else None
+    if not rows:
+        return None
+    # 平台级通用公告(如"旗下部分基金新增份额开放日常申购")常被解析成 unknown，
+    # 若用它顶替更早的明确状态，会让基金错误地回落到旧的暂停/限额值。
+    # 因此优先取最新的明确状态，仅当全为 unknown 时才用 unknown。
+    for row in rows:
+        if row['status'] != 'unknown':
+            return row
+    return rows[0]
 
 
 def _notes_for(details):

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from .schema import init_quota_db
 
 
-SHARE_CLASS_RE = re.compile(r'([ACIDE])(?=类|份额|人民币|美元|现汇|现钞|\(|（|$)')
+SHARE_CLASS_RE = re.compile(r'([ACIDEF])(?=类|份额|人民币|美元|现汇|现钞|\(|（|$)')
 NASDAQ_RE = re.compile(r'(?i)(纳斯达克|nasdaq|纳指)')
 
 
@@ -76,6 +76,8 @@ def normalize_base_name(name):
     text = str(name or '')
     text = re.sub(r'[（(][^）)]*[）)]', '', text)
     text = re.sub(r'人民币|美元现汇|美元现钞|美元', '', text)
+    # "纳指"是纳斯达克的简称，统一后同一只基金的份额(A/C/F)才能归到一组
+    text = text.replace('纳指', '纳斯达克')
     text = SHARE_CLASS_RE.sub('', text)
     return re.sub(r'\s+', '', text)
 

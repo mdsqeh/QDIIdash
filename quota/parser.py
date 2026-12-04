@@ -70,7 +70,7 @@ def is_share_class_relevant(title, fund):
     title = normalize_text(title)
     share_class = (fund.get('share_class') or 'A').upper()
     classes = {
-        letter for letter in 'ACIDE'
+        letter for letter in 'ACIDEF'
         if any(marker in title for marker in (f'{letter}类', f'{letter} 类', f'{letter}份额'))
     }
     if classes and share_class not in classes:
@@ -258,6 +258,7 @@ _AMOUNT_PATTERNS = (
         r'(?:以内|以下)'
     ),
 )
+_MEASURE_RE = re.compile(r'本基金\s*([ACIDEF])\s*类')
 
 
 def _extract_amount(text, currency='CNY'):
@@ -278,6 +279,29 @@ def _extract_amount(text, currency='CNY'):
             if (currency or 'CNY') == 'CNY' and '美元' in context:
                 continue
             return number, match.group(0).strip()
+    return None, ''
+
+
+def _extract_class_amount(text, share_class, currency='CNY'):
+    """正文按份额类别分别给额度时，取属于本基金份额类别的金额。
+
+    形如"…本基金A类、C类人民币份额…限额为5元…本基金F类人民币份额…限额为200元"，
+    F 类基金应取 200 而非正文首个金额 5。以"本基金X类"起头把正文切成逐条措施，
+    再看该条措施提到哪些份额类别。
+    """
+    share_class = (share_class or '').upper()
+    if share_class not in tuple('ACIDEF'):
+        return None, ''
+    text = normalize_text(text)
+    starts = [m.start() for m in _MEASURE_RE.finditer(text)]
+    for i, pos in enumerate(starts):
+        end = starts[i + 1] if i + 1 < len(starts) else len(text)
+        segment = text[pos:end]
+        if share_class not in re.findall(r'([ACIDEF])\s*类', segment):
+            continue
+        amount, snippet = _extract_amount(segment, currency)
+        if amount is not None:
+            return amount, snippet
     return None, ''
 
 
@@ -432,7 +456,9 @@ def parse_announcement(title, text, fund, published_at=None):
     # Fallback: title-only channel or a document without channel wording.
     if not limits:
         title_channels = _channels_in(title) or _fallback_channels(fund, title)
-        amount, _ = _extract_amount(text, currency)
+        amount, _ = _extract_class_amount(text, fund.get('share_class'), currency)
+        if amount is None:
+            amount, _ = _extract_amount(text, currency)
         status = 'amount_cap' if amount is not None else _status_in(title)
         if status is None:
             status = _status_in(text)

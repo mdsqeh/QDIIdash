@@ -189,10 +189,28 @@ async function boot() {
     setTimeout(() => resizeCharts(), 80);
 }
 
-function dcaSummaryUrl() {
-    const params = new URLSearchParams({ period: state.dcaPeriod });
+function dcaAccountParams() {
+    const params = new URLSearchParams();
     if (state.dcaAccount !== 'all') params.set('account_id', state.dcaAccount);
+    return params;
+}
+
+function dcaSummaryUrl() {
+    const params = dcaAccountParams();
+    params.set('period', state.dcaPeriod);
     return '/api/wm/dca/summary?' + params.toString();
+}
+
+function dcaPlansUrl() {
+    const query = dcaAccountParams().toString();
+    return '/api/wm/dca/plans' + (query ? '?' + query : '');
+}
+
+function dcaOrdersUrl() {
+    const params = dcaAccountParams();
+    if (state.orderFilter) params.set('status', state.orderFilter);
+    const query = params.toString();
+    return '/api/wm/dca/orders' + (query ? '?' + query : '');
 }
 
 async function refreshAll() {
@@ -202,8 +220,8 @@ async function refreshAll() {
             api('/api/wm/positions'),
             api('/api/wm/assets'),
             api('/api/wm/accounts'),
-            api('/api/wm/dca/plans'),
-            api('/api/wm/dca/orders' + (state.orderFilter ? '?status=' + encodeURIComponent(state.orderFilter) : '')),
+            api(dcaPlansUrl()),
+            api(dcaOrdersUrl()),
             api('/api/wm/status'),
             api(dcaSummaryUrl()),
         ]);
@@ -234,10 +252,18 @@ async function loadHistory() {
     }
 }
 
+async function loadPlans() {
+    try {
+        state.plans = await api(dcaPlansUrl());
+        renderPlans();
+    } catch (err) {
+        toast(err.message, 'error');
+    }
+}
+
 async function loadOrders() {
     try {
-        const query = state.orderFilter ? '?status=' + encodeURIComponent(state.orderFilter) : '';
-        const data = await api('/api/wm/dca/orders' + query);
+        const data = await api(dcaOrdersUrl());
         state.orders = data.orders || [];
         state.orderTotal = data.total || 0;
         renderOrders();
@@ -1136,6 +1162,8 @@ function bindEvents() {
     $('#dcaAccountFilter')?.addEventListener('change', event => {
         state.dcaAccount = event.target.value;
         loadDcaSummary();
+        loadPlans();
+        loadOrders();
     });
     $('#modalClose')?.addEventListener('click', closeModal);
     document.addEventListener('keydown', event => {

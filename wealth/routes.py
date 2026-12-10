@@ -1281,16 +1281,40 @@ def _validate_plan(conn, data, existing=None):
     return plan, asset
 
 
+def _account_filter_arg():
+    """Parse the ``account_id`` query arg: 'all' | 'none' | int (None if invalid)."""
+    raw = request.args.get('account_id')
+    if raw in (None, '', 'all'):
+        return 'all'
+    if raw in ('none', '0'):
+        return 'none'
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _apply_account_filter(conditions, params, account_id, column='p.account_id'):
+    if account_id == 'none':
+        conditions.append(f'{column} IS NULL')
+    elif account_id not in ('all', None):
+        conditions.append(f'{column} = ?')
+        params.append(account_id)
+
+
 @wealth_bp.route('/api/wm/dca/plans', methods=['GET', 'POST'])
 def api_dca_plans():
     conn = get_db()
     if request.method == 'GET':
+        conditions, params = ["p.status != 'archived'"], []
+        _apply_account_filter(conditions, params, _account_filter_arg())
         rows = conn.execute(
-            """SELECT p.*, a.symbol, a.name AS asset_name, a.market, a.currency AS asset_currency,
+            f"""SELECT p.*, a.symbol, a.name AS asset_name, a.market, a.currency AS asset_currency,
                       ac.name AS account_name
                FROM wm_dca_plan p JOIN wm_asset a ON a.id = p.asset_id
                LEFT JOIN wm_account ac ON ac.id = p.account_id
-               WHERE p.status != 'archived' ORDER BY p.id DESC"""
+               WHERE {' AND '.join(conditions)} ORDER BY p.id DESC""",
+            params,
         ).fetchall()
         result = []
         for row in rows:
@@ -1506,16 +1530,9 @@ def api_dca_summary():
     if period not in ('day', 'week', 'month', 'year'):
         period = 'day'
     as_of = parse_date(request.args.get('as_of') or today_str())
-    raw_account = request.args.get('account_id')
-    if raw_account in (None, '', 'all'):
-        account_id = 'all'
-    elif raw_account in ('none', '0'):
-        account_id = 'none'
-    else:
-        try:
-            account_id = int(raw_account)
-        except (TypeError, ValueError):
-            return _error('账户参数无效')
+    account_id = _account_filter_arg()
+    if account_id is None:
+        return _error('账户参数无效')
     return jsonify(dca.summary(get_db(), period, as_of=as_of, account_id=account_id))
 
 
@@ -1531,11 +1548,13 @@ def api_dca_orders():
     if status:
         conditions.append('o.status = ?')
         params.append(status)
+    _apply_account_filter(conditions, params, _account_filter_arg())
     where = ('WHERE ' + ' AND '.join(conditions)) if conditions else ''
     page = max(request.args.get('page', 1, type=int), 1)
     per_page = min(max(request.args.get('per_page', 100, type=int), 1), 500)
     total = conn.execute(
-        f'SELECT COUNT(*) AS c FROM wm_dca_order o {where}', params
+        f'SELECT COUNT(*) AS c FROM wm_dca_order o '
+        f'JOIN wm_dca_plan p ON p.id = o.plan_id {where}', params
     ).fetchone()['c']
     rows = conn.execute(
         f"""SELECT o.*, p.name AS plan_name, a.symbol, a.name AS asset_name, a.market,
